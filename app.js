@@ -110,8 +110,11 @@ const result = $('#result');
 const camWrap = $('#camWrap');
 const camStatus = $('#camStatus');
 let pending = null; // book awaiting "Add"
+let lastAdded = null; // ISBN the scanner should ignore for a moment after adding it
+let camMode = true;  // keep using whichever mode (camera or typing) the person chose
 
 async function openScanner(useCamera = true) {
+  camMode = useCamera === true;
   pending = null;
   result.hidden = true;
   camWrap.hidden = false;
@@ -128,7 +131,8 @@ async function openScanner(useCamera = true) {
   }
   camStatus.textContent = 'Starting camera…';
   try {
-    await startScanner($('#video'), found);
+    await startScanner($('#video'), found, { ignore: lastAdded });
+    if (!scanDlg.open || camWrap.hidden) { stopScanner(); return; } // closed while the camera was starting
     camWrap.classList.add('live');
     camStatus.textContent = 'Point at the barcode on the back cover';
   } catch (e) {
@@ -221,6 +225,7 @@ function previewHtml(b) {
 function addBook(book) {
   if (books.some(b => b.isbn === book.isbn)) return;
   books.push({ ...book, added: Date.now() });
+  lastAdded = book.isbn;
   save();
   render();
   toast(`Added “${book.title}”`);
@@ -232,8 +237,8 @@ result.addEventListener('click', e => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
-  if (act === 'again') openScanner();
-  if (act === 'add' && pending) { addBook(pending); pending = null; openScanner(); }
+  if (act === 'again') openScanner(camMode);
+  if (act === 'add' && pending) { addBook(pending); pending = null; openScanner(camMode); }
   if (act === 'view') { closeScanner(); showDetails(btn.dataset.isbn); }
   if (act === 'retry') found(btn.dataset.isbn);
 });
@@ -246,7 +251,7 @@ result.addEventListener('submit', e => {
   const author = $('#mAuthor').value.trim();
   addBook({ ...pending, title, authors: author ? [author] : [] });
   pending = null;
-  openScanner();
+  openScanner(camMode);
 });
 
 $('#isbnForm').addEventListener('submit', e => {

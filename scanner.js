@@ -67,7 +67,7 @@ async function makeDecoder() {
  * Start scanning into `video`. Calls onIsbn(isbn13) once, then stops.
  * Rejects with a DOMException (e.g. NotAllowedError) if the camera can't start.
  */
-export async function startScanner(video, onIsbn) {
+export async function startScanner(video, onIsbn, { ignore = null, ignoreMs = 3500 } = {}) {
   stopScanner();
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new DOMException('Camera API unavailable (the page must be served over HTTPS).', 'NotSupportedError');
@@ -88,12 +88,14 @@ export async function startScanner(video, onIsbn) {
   await video.play();
   const decode = await makeDecoder();
   running = true;
+  const started = Date.now();
 
   const tick = async () => {
     if (!running) return;
     const raw = video.readyState >= 2 ? await decode(video) : null;
     const isbn = raw && normalizeIsbn(raw);
-    if (isbn && running) {
+    // Skip the book that was just added while it is probably still in front of the camera.
+    if (isbn && running && !(isbn === ignore && Date.now() - started < ignoreMs)) {
       stopScanner();
       onIsbn(isbn);
       return;
