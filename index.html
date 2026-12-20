@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bookshelf</title>
+<meta name="description" content="Scan the barcode on a book to add it to your virtual bookshelf.">
+<meta name="theme-color" content="#3b2a1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>My bookshelf</h1>
+    <p id="count" class="count">0 books</p>
+  </div>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Search books" aria-label="Search your books">
+    <select id="sort" aria-label="Sort books">
+      <option value="added">Recently added</option>
+      <option value="title">Title</option>
+      <option value="author">Author</option>
+      <option value="year">Year</option>
+    </select>
+    <div class="seg" role="group" aria-label="Shelf view">
+      <button id="viewSpines" type="button" aria-pressed="true">Spines</button>
+      <button id="viewCovers" type="button" aria-pressed="false">Covers</button>
+    </div>
+    <details class="menu">
+      <summary aria-label="More">•••</summary>
+      <div class="menu-body">
+        <button id="exportBtn" type="button">Export library (JSON)</button>
+        <label class="as-btn">Import library…<input id="importFile" type="file" accept="application/json,.json" hidden></label>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main>
+  <section id="shelf" class="shelf spines" aria-label="Bookshelf"></section>
+  <section id="empty" class="empty" hidden>
+    <h2>Your shelf is empty</h2>
+    <p>Scan the barcode on the back of a book, usually beside the price, to add it here.</p>
+  </section>
+</main>
+
+<div class="fab">
+  <button id="typeBtn" class="ghost" type="button">Type ISBN</button>
+  <button id="scanBtn" class="primary" type="button">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>
+    Scan a book
+  </button>
+</div>
+
+<!-- Scanner / add flow -->
+<dialog id="scanDlg" aria-labelledby="scanTitle">
+  <div class="dlg-head">
+    <h2 id="scanTitle">Add a book</h2>
+    <button class="x" type="button" data-close aria-label="Close">×</button>
+  </div>
+
+  <div id="camWrap" class="cam">
+    <video id="video" playsinline muted></video>
+    <div class="reticle" aria-hidden="true"><span></span></div>
+    <p id="camStatus" class="cam-status">Starting camera…</p>
+  </div>
+
+  <div id="result" class="result" hidden></div>
+
+  <form id="isbnForm" class="isbn-form" autocomplete="off">
+    <label for="isbnInput" id="isbnLabel">Or type the ISBN</label>
+    <div class="row">
+      <input id="isbnInput" inputmode="numeric" placeholder="978…" aria-describedby="isbnErr">
+      <button type="submit" class="primary">Look up</button>
+    </div>
+    <p id="isbnErr" class="err" role="alert"></p>
+    <label class="photo-link">No camera access? <u>Use a photo of the barcode</u>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+    </label>
+  </form>
+</dialog>
+
+<!-- Book details -->
+<dialog id="detailDlg" aria-labelledby="dTitle">
+  <div class="dlg-head">
+    <span></span>
+    <button class="x" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <div id="detailBody"></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="lib/zxing.min.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
