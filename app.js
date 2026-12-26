@@ -408,7 +408,7 @@ function render() {
     shelf.innerHTML = '';
     $('#pager').hidden = true;
     const n = books.length;
-    $('#count').innerHTML = `<b>${n}</b> book${n === 1 ? '' : 's'}<span class="more"> in the register</span>`;
+    $('#count').innerHTML = `<b>${n}</b> book${n === 1 ? '' : 's'}<span class="more"> in the list</span>`;
     $('#empty').hidden = n > 0;
     $('#sort').value = prefs.sort;
     $('#viewSpines').setAttribute('aria-pressed', false);
