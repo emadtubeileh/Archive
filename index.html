@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bookshelf</title>
+<title>Archive of Lore</title>
 <meta name="description" content="Scan the barcode on a book to add it to your virtual bookshelf.">
-<meta name="theme-color" content="#3b2a1e">
+<meta name="theme-color" content="#0b0e11">
+<meta name="apple-mobile-web-app-title" content="Library">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -13,31 +14,37 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <h1>My bookshelf</h1>
-    <p id="count" class="count">0 books</p>
+    <h1 id="homeTitle" tabindex="0" role="link" title="Back to the loft">Archive of Lore</h1>
+    <p id="count" class="count"><b>0</b> books</p>
   </div>
   <div class="tools">
-    <input id="search" type="search" placeholder="Search books" aria-label="Search your books">
+    <input id="search" type="search" placeholder="Search the shelves…" aria-label="Search your books">
     <select id="sort" aria-label="Sort books">
-      <option value="added">Recently added</option>
-      <option value="title">Title</option>
       <option value="author">Author</option>
+      <option value="added">Newest</option>
+      <option value="title">Title</option>
       <option value="year">Year</option>
+      <option value="rating">My rating</option>
     </select>
     <div class="seg" role="group" aria-label="Shelf view">
       <button id="viewSpines" type="button" aria-pressed="true">Spines</button>
       <button id="viewCovers" type="button" aria-pressed="false">Covers</button>
+      <button id="viewRegister" type="button" aria-pressed="false">Register</button>
     </div>
     <details class="menu">
       <summary aria-label="More">•••</summary>
       <div class="menu-body">
+        <button id="loftBtn" type="button">Back to the loft</button>
+        <button id="syncBtn" type="button">Sync between devices…</button>
         <button id="exportBtn" type="button">Export library (JSON)</button>
+        <button id="fillBtn" type="button">Fill 2½ bookcases with test books</button>
+        <button id="unfillBtn" type="button" hidden>Remove test books</button>
         <label class="as-btn">Import library…<input id="importFile" type="file" accept="application/json,.json" hidden></label>
       </div>
     </details>
@@ -45,11 +52,71 @@
 </header>
 
 <main>
-  <section id="shelf" class="shelf spines" aria-label="Bookshelf"></section>
   <section id="empty" class="empty" hidden>
     <h2>Your shelf is empty</h2>
     <p>Scan the barcode on the back of a book, usually beside the price, to add it here.</p>
   </section>
+  <section id="loft" class="loft" aria-label="Madison’s loft library" hidden>
+    <p class="loft-hint">Tap a bookcase to open its shelves</p>
+    <div class="loft-stage">
+      <img src="art/loft.webp" alt="Madison’s loft: three tall white bookcases and a short one along the north wall, five short bookcases under a wooden top along the east wall, a couch, a table and a floor lamp." width="1627" height="1680">
+      <svg viewBox="0 0 1627 1680" aria-label="Bookcases">
+      <a data-case="3" role="button" tabindex="0" aria-label="North wall, short bookcase" style="--i:3"><title>North wall, short bookcase</title><polygon points="517.5,652.0 571.2,683.0 709.8,603.0 709.8,381.0 656.1,350.0 517.5,430.0"/></a>
+      <a data-case="4" role="button" tabindex="0" aria-label="East wall, bookcase 1" style="--i:4"><title>East wall, bookcase 1</title><polygon points="656.1,576.0 794.6,656.0 846.6,626.0 846.6,404.0 708.0,324.0 656.1,354.0"/></a>
+      <a data-case="5" role="button" tabindex="0" aria-label="East wall, bookcase 2" style="--i:5"><title>East wall, bookcase 2</title><polygon points="794.6,656.0 933.2,736.0 985.2,706.0 985.2,484.0 846.6,404.0 794.6,434.0"/></a>
+      <a data-case="6" role="button" tabindex="0" aria-label="East wall, bookcase 3" style="--i:6"><title>East wall, bookcase 3</title><polygon points="933.2,736.0 1071.8,816.0 1123.7,786.0 1123.7,564.0 985.2,484.0 933.2,514.0"/></a>
+      <a data-case="7" role="button" tabindex="0" aria-label="East wall, bookcase 4" style="--i:7"><title>East wall, bookcase 4</title><polygon points="1071.8,816.0 1210.3,896.0 1262.3,866.0 1262.3,644.0 1123.7,564.0 1071.8,594.0"/></a>
+      <a data-case="8" role="button" tabindex="0" aria-label="East wall, bookcase 5" style="--i:8"><title>East wall, bookcase 5</title><polygon points="1210.3,896.0 1348.9,976.0 1400.9,946.0 1400.9,724.0 1262.3,644.0 1210.3,674.0"/></a>
+      <a data-case="2" role="button" tabindex="0" aria-label="North wall, tall bookcase 3" style="--i:2"><title>North wall, tall bookcase 3</title><polygon points="378.9,732.0 427.4,760.0 566.0,680.0 566.0,276.0 517.5,248.0 378.9,328.0"/></a>
+      <a data-case="1" role="button" tabindex="0" aria-label="North wall, tall bookcase 2" style="--i:1"><title>North wall, tall bookcase 2</title><polygon points="240.4,812.0 288.9,840.0 427.4,760.0 427.4,356.0 378.9,328.0 240.4,408.0"/></a>
+      <a data-case="0" role="button" tabindex="0" aria-label="North wall, tall bookcase 1" style="--i:0"><title>North wall, tall bookcase 1</title><polygon points="101.8,892.0 150.3,920.0 288.9,840.0 288.9,436.0 240.4,408.0 101.8,488.0"/></a>
+      <defs><radialGradient id="candleGlow"><stop offset="0" stop-color="#ffb24a" stop-opacity=".85"/><stop offset=".35" stop-color="#ff8e2a" stop-opacity=".32"/><stop offset="1" stop-color="#ff8e2a" stop-opacity="0"/></radialGradient></defs>
+      <g class="flame" transform="translate(701.1 318.0)" aria-hidden="true">
+        <circle class="halo" cy="-6" r="95" fill="url(#candleGlow)"/>
+        <path class="tongue" d="M0 -17 q7.5 11 0 19 q-7.5 -8 0 -19z" fill="#ffb53a" stroke="#c9601e" stroke-width=".9"/>
+        <path class="core" d="M0 -8 q3 5 0 9 q-3 -4 0 -9z" fill="#fff3c9"/>
+      </g>
+      <defs>
+        <radialGradient id="breathFade"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <mask id="maskDoodle" maskUnits="userSpaceOnUse" x="0" y="0" width="1627" height="1680"><ellipse cx="770" cy="868" rx="128" ry="56" transform="rotate(30 770 868)" fill="url(#breathFade)"/></mask>
+        <mask id="maskPit" maskUnits="userSpaceOnUse" x="0" y="0" width="1627" height="1680"><ellipse cx="708" cy="650" rx="62" ry="46" fill="url(#breathFade)"/></mask>
+        <linearGradient id="tvLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd7a0"/><stop offset=".55" stop-color="#f0b98c"/><stop offset="1" stop-color="#9fc0de"/></linearGradient>
+        <filter id="tvSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+      </defs>
+      <g class="tv" aria-hidden="true">
+        <polygon class="tv-spill" points="998.8,492.1 1272.5,650.1 1272.5,508.1 998.8,350.1" fill="url(#tvLight)" filter="url(#tvSoft)"/>
+        <polygon class="tv-screen" points="998.8,492.1 1272.5,650.1 1272.5,508.1 998.8,350.1" fill="url(#tvLight)"/>
+      </g>
+      <image class="breath" href="art/loft.webp" width="1627" height="1680" mask="url(#maskDoodle)" style="transform-origin:770px 900px" aria-hidden="true"/>
+      <image class="breath pit" href="art/loft.webp" width="1627" height="1680" mask="url(#maskPit)" style="transform-origin:708px 676px" aria-hidden="true"/>
+      <g class="steam" transform="translate(941.9 773.0) scale(1.7)" aria-hidden="true" fill="none" stroke="#fff6e4" stroke-linecap="round">
+        <path d="M-4 -3 c-5 -9 5 -13 0 -22 c-4 -8 4 -12 1 -20" stroke-width="3.4"/>
+        <path d="M1 -4 c5 -9 -5 -14 0 -24 c4 -8 -3 -13 0 -22" stroke-width="4"/>
+        <path d="M5 -3 c4 -8 -4 -12 1 -21 c4 -7 -2 -11 1 -17" stroke-width="3"/>
+      </g>
+      </svg>
+    </div>
+  </section>
+  <section id="register" class="register" aria-label="Register of books" hidden>
+    <div class="reg-head">
+      <h2>The Register</h2>
+      <div class="reg-filters">
+        <select id="regAuthor" aria-label="Filter by author"></select>
+        <select id="regType" aria-label="Filter by type"></select>
+      </div>
+    </div>
+    <p id="regCount" class="reg-count"></p>
+    <div class="reg-cols" aria-hidden="true"><span>No.</span><span>Title</span><span>Author</span><span>Year</span><span>Type</span><span>Rating</span></div>
+    <ol id="regList" class="reg-list"></ol>
+  </section>
+  <nav id="pager" class="pager" aria-label="Bookcases" hidden>
+    <button id="homeBtn" type="button" aria-label="Back to the loft" title="Back to the loft">⌂</button>
+    <button id="prevCase" type="button" aria-label="Previous bookcase">‹</button>
+    <span id="pagerText" aria-live="polite"></span>
+    <button id="nextCase" type="button" aria-label="Next bookcase">›</button>
+    <button id="zoomBtn" class="zoom" type="button" aria-pressed="false">Zoom out</button>
+  </nav>
+  <section id="shelf" class="cases spines" aria-label="Bookcases"></section>
 </main>
 
 <div class="fab">
@@ -89,6 +156,14 @@
 </dialog>
 
 <!-- Book details -->
+<dialog id="syncDlg" aria-labelledby="syncTitle">
+  <div class="dlg-head">
+    <h2 id="syncTitle">Sync</h2>
+    <button class="x" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <div id="syncBody" class="sync"></div>
+</dialog>
+
 <dialog id="detailDlg" aria-labelledby="dTitle">
   <div class="dlg-head">
     <span></span>

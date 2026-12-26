@@ -1,12 +1,12 @@
 {
-  "name": "Bookshelf",
-  "short_name": "Bookshelf",
+  "name": "Archive of Lore",
+  "short_name": "Lore",
   "description": "Scan a book's barcode to add it to your virtual bookshelf.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f3ec",
-  "theme_color": "#3b2a1e",
+  "background_color": "#180e08",
+  "theme_color": "#0b0e11",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

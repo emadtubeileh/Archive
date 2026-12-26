@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72" width="64" height="72">
+<polygon points="14,34 8,62 22,64 24,40" fill="#2c8f92"/><polygon points="14,34 8,62 17.0,40 17.0,40" fill="#7fe0d6" opacity=".55"/>
+<polygon points="50,30 42,40 44,64 58,62" fill="#226f78"/><polygon points="50,30 42,40 48.5,62 48.5,36" fill="#5fcfc8" opacity=".55"/>
+<polygon points="32,4 22,22 25,64 41,64 43,24" fill="#3fb3ad"/><polygon points="32,4 22,22 32.6,24 32.6,10" fill="#b6f3ea" opacity=".55"/>
+<polygon points="22,44 17,54 20,66 29,66 29,50" fill="#1f6f73"/><polygon points="22,44 17,54 23.4,50 23.4,50" fill="#6fd6cf" opacity=".55"/>
+<polygon points="43,46 37,54 38,66 48,66 49,54" fill="#2c8f92"/><polygon points="43,46 37,54 43.0,54 43.0,52" fill="#9aeadf" opacity=".55"/>
+<path d="M6 64q26 -8 52 0l-3 8H9Z" fill="#1c1f22"/><path d="M6 64q26 -8 52 0" fill="none" stroke="#3a3f44" stroke-width="1.5"/>
+</svg>

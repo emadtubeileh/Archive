@@ -1,4 +1,4 @@
-# Bookshelf
+# Archive of Lore
 
 Scan the barcode on a book, and the app adds it to a virtual bookshelf.
 
@@ -29,4 +29,5 @@ Browsers only allow the camera on **HTTPS** pages (or `localhost`). To use it on
 | `scanner.js` | Camera and photo barcode decoding |
 | `lookup.js` | Open Library and Google Books lookups |
 | `isbn.js` | ISBN-10/13 validation and conversion |
+| `art/` | Wall texture, oak grain and plant artwork (SVG) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: offline cache, install metadata |

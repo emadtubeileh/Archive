@@ -1,5 +1,7 @@
 // Look a book up by ISBN-13 in Open Library and Google Books, and merge the answers.
 
+import { normalizeIsbn } from './isbn.js';
+
 const TIMEOUT = 9000;
 
 async function getJson(url) {
@@ -25,7 +27,7 @@ async function openLibrary(isbn) {
     pages: d.number_of_pages || 0,
     cover: d.cover?.large || d.cover?.medium || '',
     subjects: (d.subjects || []).slice(0, 6).map(s => s.name),
-    link: d.url || '',
+    link: (d.url || '').replace(/^http:/, 'https:'),
   };
 }
 
@@ -70,5 +72,39 @@ export async function lookupIsbn(isbn) {
     description: b?.description || '',
     subjects: pick('subjects') || [],
     link: a?.link || b?.link || '',
+    // every cover the two sources gave for this exact ISBN; findCovers adds other editions
+    covers: [...new Set([a?.cover, b?.cover].filter(Boolean))].map(url => ({ url, thumb: url, label: 'This edition' })),
   };
+}
+
+/**
+ * Covers of the other editions of the same work, from Open Library, and the year the work was first published.
+ * Editions in the scanned book's language come first. Resolves to { covers: [{ url, thumb, label }], firstYear }.
+ */
+export async function findCovers(isbn) {
+  const found = await getJson(`https://openlibrary.org/search.json?isbn=${isbn}&fields=key,first_publish_year&limit=1`);
+  const work = found.docs?.[0];
+  if (!work?.key) return { covers: [], firstYear: '' };
+  const data = await getJson(`https://openlibrary.org${work.key}/editions.json?limit=200`);
+  const entries = data.entries || [];
+  const isMine = e => [...(e.isbn_13 || []), ...(e.isbn_10 || [])].some(x => normalizeIsbn(x) === isbn);
+  const langs = e => (e.languages || []).map(l => l.key);
+  const myLangs = langs(entries.find(isMine) || {});
+  const wanted = myLangs.length ? myLangs : ['/languages/eng'];
+  const groups = [[], [], []]; // this edition, same language, everything else
+  const seen = new Set();
+  for (const e of entries) {
+    const l = langs(e);
+    const group = isMine(e) ? 0 : (!l.length || l.some(k => wanted.includes(k))) ? 1 : 2;
+    for (const id of (e.covers || []).filter(c => c > 0)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      groups[group].push({
+        url: `https://covers.openlibrary.org/b/id/${id}-L.jpg`,
+        thumb: `https://covers.openlibrary.org/b/id/${id}-M.jpg`,
+        label: [e.publishers?.[0], year(e.publish_date)].filter(Boolean).join(', ') || 'Another edition',
+      });
+    }
+  }
+  return { covers: groups.flat().slice(0, 40), firstYear: String(work.first_publish_year || '') };
 }

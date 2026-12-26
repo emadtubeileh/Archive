@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720">
+<filter id="h" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.0035 0.016" numOctaves="4" seed="3" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 .2  0 0 0 0 .29  0 0 0 0 .31  .7 0 0 0 -.3"/>
+</filter>
+<filter id="v" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.014 0.004" numOctaves="4" seed="17" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 .2  0 0 0 0 .29  0 0 0 0 .31  0 .6 0 0 -.27"/>
+</filter>
+<filter id="d" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.006 0.008" numOctaves="3" seed="29" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1.6 0 -.6"/>
+</filter>
+<filter id="tooth" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 .94  0 0 .4 0 -.15"/>
+</filter>
+<rect width="720" height="720" filter="url(#d)"/>
+<rect width="720" height="720" filter="url(#h)"/>
+<rect width="720" height="720" filter="url(#v)"/>
+<rect width="720" height="720" filter="url(#tooth)" opacity=".16"/>
+</svg>
