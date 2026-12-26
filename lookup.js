@@ -32,9 +32,12 @@ async function openLibrary(isbn) {
 }
 
 async function googleBooks(isbn) {
-  const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+  const data = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&country=US`);
   const v = data.items?.[0]?.volumeInfo;
   if (!v) return null;
+  // The retail list price, when Google sells the book. It is the price of a new standard copy, in US dollars.
+  const sale = data.items[0].saleInfo || {};
+  const usd = p => (p?.currencyCode === 'USD' && p.amount > 0 ? p.amount : 0);
   const img = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
   return {
     title: v.title || '',
@@ -47,7 +50,13 @@ async function googleBooks(isbn) {
     description: v.description || '',
     subjects: v.categories || [],
     link: v.infoLink || '',
+    price: usd(sale.listPrice) || usd(sale.retailPrice),
   };
+}
+
+/** The retail list price in US dollars for an ISBN, or 0 when Google Books has none. */
+export async function retailPrice(isbn) {
+  try { return (await googleBooks(isbn))?.price || 0; } catch { return 0; }
 }
 
 /** Resolves to a book record, or null when neither source knows the ISBN. Throws only if both sources failed to answer. */
@@ -72,6 +81,8 @@ export async function lookupIsbn(isbn) {
     description: b?.description || '',
     subjects: pick('subjects') || [],
     link: a?.link || b?.link || '',
+    price: b?.price || 0,        // retail list price, US dollars; the owner can change it in the book's details
+    priceAuto: !!b?.price,
     // every cover the two sources gave for this exact ISBN; findCovers adds other editions
     covers: [...new Set([a?.cover, b?.cover].filter(Boolean))].map(url => ({ url, thumb: url, label: 'This edition' })),
   };

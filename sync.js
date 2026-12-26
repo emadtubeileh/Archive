@@ -54,8 +54,10 @@ export async function startSync(app) {
     fb.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     fb.connectFirestoreEmulator(db, '127.0.0.1', 8080);
   }
-  let col = null, stop = null, remote = [];
+  let col = null, stop = null, stopProfile = null, remote = [];
   const say = (status, message = '') => app.onStatus({ user: auth.currentUser?.email || null, status, message });
+  // The person's name and photo live in one small document, users/{their id}, so they follow the account to every device.
+  const profileDoc = () => fb.doc(db, 'users', auth.currentUser.uid);
 
   async function write(docs) {
     if (!col || !docs.length) return;
@@ -73,9 +75,11 @@ export async function startSync(app) {
   }
 
   fb.onAuthStateChanged(auth, user => {
-    stop?.(); stop = null; col = null; remote = [];
+    stop?.(); stop = null; stopProfile?.(); stopProfile = null; col = null; remote = [];
     if (!user) return say('signed-out');
     say('connecting');
+    stopProfile = fb.onSnapshot(profileDoc(), snap => { if (snap.exists()) app.onProfile?.(snap.data()); },
+      () => {}); // refused until the database rules allow users/{id}: the name and photo then stay on this device
     col = fb.collection(db, 'users', user.uid, 'books');
     stop = fb.onSnapshot(col, { includeMetadataChanges: true }, snap => {
       remote = snap.docs.map(d => ({ ...d.data(), id: d.id }));
@@ -101,6 +105,13 @@ export async function startSync(app) {
     /** Each returns '' on success, or a message to show. */
     signIn: (email, password) => attempt(() => fb.signInWithEmailAndPassword(auth, email, password)),
     signUp: (email, password) => attempt(() => fb.createUserWithEmailAndPassword(auth, email, password)),
+    /** Saves { name, photo } for the signed-in person. Not awaited by callers: offline, it completes once back online. */
+    saveProfile: p => {
+      if (!auth.currentUser) return;
+      const batch = fb.writeBatch(db);
+      batch.set(profileDoc(), clean(p));
+      batch.commit().catch(() => {});
+    },
     resetPassword: email => attempt(() => fb.sendPasswordResetEmail(auth, email)),
     signOut: () => attempt(() => fb.signOut(auth)),
     /** Call after the device's books change. */

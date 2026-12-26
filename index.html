@@ -18,6 +18,21 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<!-- Sign-in page: shown before anything else until someone is signed in -->
+<section id="gate" class="gate" hidden>
+  <form id="gateForm" class="gate-card sync-form" novalidate>
+    <h1>Archive of Lore</h1>
+    <p id="gateLead" class="gate-lead">Sign in to open your library.</p>
+    <label id="gateNameRow" hidden>Your name<input id="gateName" type="text" autocomplete="name"></label>
+    <label>Email<input id="gateEmail" type="email" autocomplete="email" required></label>
+    <label>Password<input id="gatePass" type="password" autocomplete="current-password" minlength="6" required></label>
+    <p id="gateErr" class="err" role="alert"></p>
+    <button id="gateGo" class="primary" type="submit">Sign in</button>
+    <button id="gateSwap" class="link" type="button">New here? Create an account</button>
+    <button id="gateReset" class="link" type="button">Forgot password?</button>
+  </form>
+</section>
+
 <header class="top">
   <div class="brand">
     <h1 id="homeTitle" tabindex="0" role="link" title="Back to the loft">Archive of Lore</h1>
@@ -38,14 +53,12 @@
       <button id="viewRegister" type="button" aria-pressed="false">Register</button>
     </div>
     <details class="menu">
-      <summary aria-label="More">•••</summary>
+      <summary aria-label="Account"><span id="avatar" class="avatar"></span></summary>
       <div class="menu-body">
+        <div class="who"><b id="whoName"></b><span id="whoEmail"></span></div>
+        <button id="profileBtn" type="button">Profile</button>
+        <button id="settingsBtn" type="button">Settings</button>
         <button id="loftBtn" type="button">Back to the loft</button>
-        <button id="syncBtn" type="button">Sync between devices…</button>
-        <button id="exportBtn" type="button">Export library (JSON)</button>
-        <button id="fillBtn" type="button">Fill 2½ bookcases with test books</button>
-        <button id="unfillBtn" type="button" hidden>Remove test books</button>
-        <label class="as-btn">Import library…<input id="importFile" type="file" accept="application/json,.json" hidden></label>
       </div>
     </details>
   </div>
@@ -156,12 +169,43 @@
 </dialog>
 
 <!-- Book details -->
-<dialog id="syncDlg" aria-labelledby="syncTitle">
+<dialog id="profileDlg" aria-labelledby="profTitle">
   <div class="dlg-head">
-    <h2 id="syncTitle">Sync</h2>
+    <h2 id="profTitle">Profile</h2>
     <button class="x" type="button" data-close aria-label="Close">×</button>
   </div>
-  <div id="syncBody" class="sync"></div>
+  <div id="profileBody" class="sync"></div>
+</dialog>
+
+<dialog id="settingsDlg" aria-labelledby="setTitle">
+  <div class="dlg-head">
+    <h2 id="setTitle">Settings</h2>
+    <button class="x" type="button" data-close aria-label="Close">×</button>
+  </div>
+  <div class="sync settings">
+    <section id="setAccount">
+      <h3>Account</h3>
+      <p>Signed in as <b id="setUser"></b>.</p>
+      <p id="syncStatus" class="sync-status"></p>
+      <p class="hint">Sign in with the same email on another phone, tablet or computer and the library appears there too.</p>
+    </section>
+    <section>
+      <h3>Library file</h3>
+      <p class="hint">A backup you can keep, or move to another account.</p>
+      <div class="set-row">
+        <button id="exportBtn" class="ghost" type="button">Export library</button>
+        <label class="ghost btn">Import library…<input id="importFile" type="file" accept="application/json,.json" hidden></label>
+      </div>
+    </section>
+    <section>
+      <h3>Testing</h3>
+      <div class="set-row">
+        <button id="fillBtn" class="ghost" type="button">Fill 2½ bookcases with test books</button>
+        <button id="unfillBtn" class="ghost" type="button" hidden>Remove test books</button>
+      </div>
+    </section>
+    <div class="actions" id="setOut"><button id="signOutBtn" class="danger" type="button">Sign out</button></div>
+  </div>
 </dialog>
 
 <dialog id="detailDlg" aria-labelledby="dTitle">

@@ -129,3 +129,18 @@ longer fit. The count is picked at random from those in 6–8 that leave an aver
 ornaments hold fewer. A shelf's ornaments and count are seeded by its first book, so they stay put between visits. The last shelf may
 hold fewer than six and keeps natural thicknesses. Covers view is unchanged: as many 96px covers as fit.
 Nine loft cases = 36 shelves = 216–288 books; more than that overflows into extra tall cases.
+
+## Accounts: sign-in page, avatar menu, profile, settings
+
+- With `firebase-config.js` filled in, the app opens on the sign-in page (`#gate`) and nothing else is reachable until someone
+  signs in. Firebase keeps the person signed in on that device until "Sign out". With no config (the preview), there is no
+  sign-in and the library stays on the device.
+- Signing out removes the books from the device (they stay in the account), so the next person to sign in starts clean.
+- The round button in the header shows the person's photo or initials. Its menu has Profile, Settings and Back to the loft.
+- Profile: name, photo and the library in numbers (books, value, authors, series, ratings, pages, edition counts).
+  The name and photo are one document, `users/{id}`, so they follow the account. `firestore.rules` must allow that
+  document; until the rules in the Firebase console match that file, the name and photo stay on the device they were set on.
+- Settings: sync status, export and import, the test-book buttons, sign out.
+- Price: each book has an optional `price` (US dollars). A lookup fills it with Google Books' retail list price when there is
+  one (`priceAuto: true`); the owner can change it in the book's details. Profile can look up prices for books that have none.
+- `tools/account.js` checks all of this in a phone-sized browser (it expects the preview copy on port 8001 and the app on 8002).

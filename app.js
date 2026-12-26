@@ -2,6 +2,7 @@ import { normalizeIsbn, prettyIsbn } from './isbn.js';
 import { lookupIsbn, findCovers } from './lookup.js';
 import { startScanner, stopScanner, scanImageFile } from './scanner.js';
 import { syncConfigured, startSync } from './sync.js';
+import { retailPrice } from './lookup.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -897,6 +898,8 @@ async function showDetails(id, fromEl) {
           <label>No. <input id="seriesNoIn" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(b.seriesNo || '')}" placeholder="–"></label>
         </div>
         <datalist id="seriesList">${[...new Set(books.map(x => x.series).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+        <label class="genre">Price <input id="priceIn" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(b.price || '')}" placeholder="$"></label>
+        <p class="hint" id="priceHint">${b.price && b.priceAuto ? 'Retail list price, found automatically. Change it to what this copy is worth.' : ''}</p>
         <label class="genre">Genre <input id="genreIn" list="genreList" value="${esc(genreOf(b))}" placeholder="e.g. Dark fantasy" autocomplete="off"></label>
         <datalist id="genreList">${[...new Set(books.map(genreOf).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
         ${b.subjects?.length ? `<p class="tags">${b.subjects.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
@@ -934,6 +937,12 @@ async function showDetails(id, fromEl) {
   };
   $('#seriesIn').addEventListener('change', setSeries);
   $('#seriesNoIn').addEventListener('change', setSeries);
+  $('#priceIn').addEventListener('change', e => {
+    b.price = Math.max(0, parseFloat(e.target.value) || 0);
+    b.priceAuto = false;
+    $('#priceHint').textContent = '';
+    save();
+  });
   $('#genreIn').addEventListener('change', e => {
     b.genre = e.target.value.trim();
     save();
@@ -1074,13 +1083,12 @@ $('#exportBtn').addEventListener('click', () => {
   });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  $('.menu').open = false;
 });
 
 $('#importFile').addEventListener('change', async e => {
   const file = e.target.files?.[0];
   e.target.value = '';
-  $('.menu').open = false;
+  settingsDlg.close();
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
@@ -1177,75 +1185,194 @@ document.addEventListener('keydown', e => {
 });
 // Shelves are laid out for the screen width, so lay them out again when it changes (rotation, window resize).
 new ResizeObserver(() => { const m = metrics(); if (`${m.caseW}/${m.inner}` !== laidOutFor) render(); else { placeRug(); updatePager(); } }).observe($('main'));
-$('#fillBtn').addEventListener('click', e => { e.target.closest('details').open = false; fillTestBooks(2.5); });
-$('#unfillBtn').addEventListener('click', e => { e.target.closest('details').open = false; removeTestBooks(); });
+$('#fillBtn').addEventListener('click', () => { settingsDlg.close(); fillTestBooks(2.5); });
+$('#unfillBtn').addEventListener('click', () => { settingsDlg.close(); removeTestBooks(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopScanner();
   else if (scanDlg.open && !camWrap.hidden) openScanner(); // resume the camera on return
 });
 
-// ---------- sync between devices ----------
-const syncDlg = $('#syncDlg');
+// ---------- account: sign-in page, avatar menu, profile, settings, sync ----------
+// With Firebase set up, the app opens on the sign-in page and stays signed in on this device until "Sign out".
+// Without it (the preview), there is no sign-in and the library lives on this device only.
+const settingsDlg = $('#settingsDlg'), profileDlg = $('#profileDlg'), gate = $('#gate');
+const PROFILE = 'bookshelf.profile.v1', SIGNED = 'bookshelf.signedin.v1';
+let profile = load(PROFILE, {});          // { name, photo }: kept here too, so the avatar shows at once and offline
 let syncState = { user: null, status: syncConfigured ? 'connecting' : 'off', message: '' };
-const SYNC_TEXT = { connecting: 'Connecting…', synced: 'Up to date.', syncing: 'Sending changes…',
-  offline: 'Offline. Changes will sync when you’re back online.' };
-function paintSync() {
+const SYNC_TEXT = { connecting: 'Connecting…', synced: 'Everything is saved to your account.', syncing: 'Saving changes…',
+  offline: 'Offline. Changes will be saved when you’re back online.' };
+
+const initials = () => {
+  const from = (profile.name || syncState.user || '').trim();
+  const parts = from.includes('@') ? [from] : from.split(/\s+/).filter(Boolean);
+  return (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : (parts[0] || '').slice(0, 2)).toUpperCase();
+};
+const avatarHtml = () => profile.photo ? `<img src="${esc(profile.photo)}" alt="">`
+  : initials() ? esc(initials())
+  : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="currentColor"/><path d="M4 21c.6-4.6 3.8-7 8-7s7.400 2.400 8 7z" fill="currentColor"/></svg>';
+function setLocked(on) {
+  document.body.classList.toggle('locked', on);
+  gate.hidden = !on;
+  if (on) { for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('.menu').open = false; }
+}
+function paintAccount() {
   const { user, status, message } = syncState;
-  $('#syncBtn').textContent = user ? 'Sync: on' : 'Sync between devices…';
-  if (!syncDlg.open) return;
-  const body = $('#syncBody');
-  if (status === 'off') {
-    body.innerHTML = `<p>Sync isn’t set up for this copy of the app yet, so the library lives on this device only.</p>
-      <p class="hint">Setting it up takes a free Firebase project; the steps are in HANDOFF.md under “Sync”.</p>`;
-  } else if (user) {
-    if (body.dataset.mode !== 'in') body.innerHTML = `<p>Signed in as <b id="syncUser"></b>.</p><p id="syncStatus" class="sync-status"></p>
-      <p class="hint">Sign in with the same email on another phone or computer and the library appears there too. Test books stay on this device.</p>
-      <div class="actions"><button class="ghost" id="syncOut" type="button">Sign out</button></div>`;
-    body.dataset.mode = 'in';
-    $('#syncUser').textContent = user;
-    $('#syncStatus').textContent = status === 'error' ? `Sync problem: ${message}` : SYNC_TEXT[status] || '';
-    return;
-  } else if (body.dataset.mode !== 'out') {
-    body.innerHTML = `<form id="syncForm" class="sync-form">
-      <p>Sign in to keep this library the same on your phone and your computer.</p>
-      <label>Email<input id="syncEmail" type="email" autocomplete="email" required></label>
-      <label>Password<input id="syncPass" type="password" autocomplete="current-password" minlength="6" required></label>
-      <p id="syncErr" class="err" role="alert"></p>
-      <div class="actions"><button class="ghost" type="submit" value="up">Create account</button>
-      <button class="primary" type="submit" value="in">Sign in</button></div>
-      <button class="link" id="syncReset" type="button">Forgot password?</button></form>`;
-    body.dataset.mode = 'out';
-    return;
-  }
-  if (status === 'off') body.dataset.mode = 'off';
+  $('#avatar').innerHTML = avatarHtml();
+  $('#whoName').textContent = profile.name || (user ? user.split('@')[0] : 'This device');
+  $('#whoEmail').textContent = user || 'Not signed in';
+  $('#setAccount').hidden = $('#setOut').hidden = !user;
+  $('#setUser').textContent = user || '';
+  $('#syncStatus').textContent = status === 'error' ? `Sync problem: ${message}` : SYNC_TEXT[status] || '';
+  if (profileDlg.open) for (const el of profileDlg.querySelectorAll('.avatar')) el.innerHTML = avatarHtml();
 }
-$('#syncBtn').addEventListener('click', () => { $('.menu').open = false; $('#syncBody').dataset.mode = ''; syncDlg.showModal(); paintSync(); });
-syncDlg.addEventListener('click', e => { if (e.target === syncDlg) syncDlg.close(); });
-syncDlg.addEventListener('submit', async e => {
+function saveProfile(change) {
+  profile = { ...profile, ...change };
+  try { localStorage.setItem(PROFILE, JSON.stringify(profile)); } catch {}
+  sync?.saveProfile({ name: profile.name || '', photo: profile.photo || '' });
+  paintAccount();
+}
+
+// the avatar menu
+$('#profileBtn').addEventListener('click', () => { $('.menu').open = false; paintProfile(); profileDlg.showModal(); });
+$('#settingsBtn').addEventListener('click', () => { $('.menu').open = false; paintAccount(); settingsDlg.showModal(); });
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) $('.menu').open = false; });
+$('#signOutBtn').addEventListener('click', async () => { settingsDlg.close(); await sync?.signOut(); });
+
+// profile: who you are, and the library in numbers
+const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+function statsHtml() {
+  const n = books.length, count = f => books.filter(f).length;
+  const authors = new Set(books.flatMap(b => b.authors || [])).size, series = new Set(books.map(b => b.series).filter(Boolean)).size;
+  const rated = books.filter(b => b.rating > 0), priced = books.filter(b => b.price > 0);
+  const value = priced.reduce((t, b) => t + b.price, 0), pages = books.reduce((t, b) => t + (+b.pages || 0), 0);
+  const tile = (big, label, small = '') => `<div class="stat"><b>${big}</b><span>${label}</span>${small ? `<small>${small}</small>` : ''}</div>`;
+  return `<div class="stats">
+    ${tile(n.toLocaleString(), n === 1 ? 'Book' : 'Books')}
+    ${tile(priced.length ? money(value) : '—', 'Library value', n ? `${priced.length} of ${n} books priced` : '')}
+    ${tile(authors.toLocaleString(), authors === 1 ? 'Author' : 'Authors')}
+    ${tile(series.toLocaleString(), 'Series')}
+    ${tile(rated.length ? (rated.reduce((t, b) => t + b.rating, 0) / rated.length).toFixed(1) + ' ★' : '—', 'Average rating', `${rated.length} rated`)}
+    ${tile(pages.toLocaleString(), 'Pages')}
+    ${tile(count(b => b.firstEdition), 'First editions')}
+    ${tile(count(b => b.firstPrint), 'First printings')}
+    ${tile(count(b => b.sprayedEdges), 'Sprayed edges')}
+    ${tile(count(b => b.specialEdition), 'Special editions')}
+  </div>`;
+}
+function paintProfile() {
+  const unpriced = books.filter(b => !b.price && !b.test).length;
+  $('#profileBody').innerHTML = `
+    <div class="prof-head">
+      <span class="avatar big">${avatarHtml()}</span>
+      <div>
+        <label class="prof-name">Name<input id="profName" type="text" autocomplete="name" value="${esc(profile.name || '')}" placeholder="Your name"></label>
+        <p class="hint">${esc(syncState.user || 'Not signed in: kept on this device only')}</p>
+        <label class="link as-link">${profile.photo ? 'Change photo' : 'Add a photo'}<input id="photoPick" type="file" accept="image/*" hidden></label>
+        ${profile.photo ? '<button class="link" id="photoClear" type="button">Remove photo</button>' : ''}
+      </div>
+    </div>
+    <h3>Your library</h3>
+    ${statsHtml()}
+    <p class="hint">Library value adds up the price on each book. A price found automatically is the retail price of a new standard copy; open a book to set what your copy is worth.</p>
+    ${unpriced ? `<div class="actions"><button class="ghost" id="priceFill" type="button">Look up ${unpriced} missing price${unpriced === 1 ? '' : 's'}</button></div>` : ''}`;
+}
+/** Shrinks a chosen picture to a small square, so it is quick to load and small enough to store with the account. */
+async function squarePhoto(file, size = 160) {
+  const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  return c.toDataURL('image/jpeg', .82);
+}
+profileDlg.addEventListener('change', async e => {
+  if (e.target.id === 'profName') saveProfile({ name: e.target.value.trim() });
+  if (e.target.id === 'photoPick' && e.target.files?.[0]) {
+    try { saveProfile({ photo: await squarePhoto(e.target.files[0]) }); paintProfile(); }
+    catch { toast('That picture couldn’t be read. Try another.'); }
+  }
+});
+profileDlg.addEventListener('click', async e => {
+  if (e.target.id === 'photoClear') { saveProfile({ photo: '' }); paintProfile(); }
+  if (e.target.id === 'priceFill') {
+    const btn = e.target, todo = books.filter(b => !b.price && !b.test);
+    let done = 0, found = 0;
+    btn.disabled = true;
+    for (const b of todo) {
+      if (!profileDlg.open) break;
+      btn.textContent = `Looking up prices… ${++done} of ${todo.length}`;
+      const p = await retailPrice(b.isbn);
+      if (p) { b.price = p; b.priceAuto = true; found++; }
+      await new Promise(r => setTimeout(r, 250)); // be gentle with the lookup service
+    }
+    save();
+    toast(found ? `Found ${found} price${found === 1 ? '' : 's'}` : 'No retail prices found for those books');
+    if (profileDlg.open) paintProfile();
+  }
+});
+
+// the sign-in page
+let gateUp = false;
+function paintGate() {
+  $('#gateNameRow').hidden = !gateUp;
+  $('#gateLead').textContent = gateUp ? 'Create an account to start your library.' : 'Sign in to open your library.';
+  $('#gateGo').textContent = gateUp ? 'Create account' : 'Sign in';
+  $('#gateSwap').textContent = gateUp ? 'Have an account? Sign in' : 'New here? Create an account';
+  $('#gatePass').autocomplete = gateUp ? 'new-password' : 'current-password';
+  $('#gateReset').hidden = gateUp;
+}
+$('#gateSwap').addEventListener('click', () => { gateUp = !gateUp; $('#gateErr').textContent = ''; paintGate(); });
+let pendingName = '';
+$('#gateForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if (!sync) return;
-  const up = e.submitter?.value === 'up';
-  $('#syncErr').textContent = up ? 'Creating account…' : 'Signing in…';
-  const msg = await (up ? sync.signUp : sync.signIn)($('#syncEmail').value.trim(), $('#syncPass').value);
-  if ($('#syncErr')) $('#syncErr').textContent = msg;
+  const err = $('#gateErr'), email = $('#gateEmail').value.trim(), pass = $('#gatePass').value;
+  if (!email || !pass) return void (err.textContent = 'Enter your email and password.');
+  err.textContent = gateUp ? 'Creating account…' : 'Signing in…';
+  const s = await syncReady;
+  if (!s) return void (err.textContent = `Couldn’t reach the sign-in service. ${syncState.message || 'Check your connection and try again.'}`);
+  pendingName = gateUp ? $('#gateName').value.trim() : '';
+  err.textContent = await (gateUp ? s.signUp : s.signIn)(email, pass);
+  if (!err.textContent) $('#gatePass').value = '';
 });
-syncDlg.addEventListener('click', async e => {
-  if (e.target.id === 'syncOut') await sync?.signOut();
-  if (e.target.id === 'syncReset') {
-    const email = $('#syncEmail').value.trim();
-    $('#syncErr').textContent = email ? (await sync?.resetPassword(email)) || `Password reset email sent to ${email}.` : 'Type your email first.';
+$('#gateReset').addEventListener('click', async () => {
+  const email = $('#gateEmail').value.trim(), s = await syncReady;
+  $('#gateErr').textContent = !email ? 'Type your email first.' : !s ? 'Couldn’t reach the sign-in service.'
+    : (await s.resetPassword(email)) || `Password reset email sent to ${email}.`;
+});
+
+function onStatus(s) {
+  const was = syncState.user;
+  syncState = s;
+  if (s.status === 'signed-out') {
+    if (localStorage.getItem(SIGNED)) {   // signed out on this device: the books stay in the account, not on the device
+      books = books.filter(b => b.test); deleted = {}; profile = {};
+      save(true);
+      try { localStorage.removeItem(SIGNED); localStorage.removeItem(PROFILE); } catch {}
+      atHome = true;
+      render();
+    }
+    setLocked(true);
+  } else if (s.user) {
+    try { localStorage.setItem(SIGNED, '1'); } catch {}
+    if (pendingName) { saveProfile({ name: pendingName }); pendingName = ''; }
+    if (document.body.classList.contains('locked') || !was) { setLocked(false); atHome = true; render(); }
   }
-});
-if (syncConfigured) {
-  startSync({
-    getBooks: () => books,
-    getDeleted: () => deleted,
-    applyBooks: list => { books = list; save(true); render(); },
-    settle: ids => { if (ids.some(id => id in deleted)) { ids.forEach(id => delete deleted[id]); save(true); } },
-    onStatus: s => { syncState = s; paintSync(); },
-  }).then(s => { sync = s; }).catch(e => { syncState = { user: null, status: 'error', message: e.message }; paintSync(); });
+  paintAccount();
 }
-paintSync();
+const syncReady = !syncConfigured ? Promise.resolve(null) : startSync({
+  getBooks: () => books,
+  getDeleted: () => deleted,
+  applyBooks: list => { books = list; save(true); render(); if (profileDlg.open) paintProfile(); },
+  settle: ids => { if (ids.some(id => id in deleted)) { ids.forEach(id => delete deleted[id]); save(true); } },
+  onStatus,
+  onProfile: p => {                       // the name and photo as saved from any device
+    profile = { name: p.name || '', photo: p.photo || '' };
+    try { localStorage.setItem(PROFILE, JSON.stringify(profile)); } catch {}
+    paintAccount();
+    if (profileDlg.open && document.activeElement?.id !== 'profName') paintProfile();
+  },
+}).then(s => (sync = s)).catch(e => { syncState = { user: null, status: 'error', message: e.message }; paintAccount(); return null; });
+if (syncConfigured && !localStorage.getItem(SIGNED)) setLocked(true); // first visit on this device: straight to the sign-in page
+paintGate();
+paintAccount();
 
 render();
 if (window.BOOKSHELF_TESTFILL) fillTestBooks(window.BOOKSHELF_TESTFILL); // set by the preview only
