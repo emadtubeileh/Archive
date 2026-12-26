@@ -10,7 +10,7 @@ const ok = (c, m, x='') => console.log(c ? 'PASS' : 'FAIL', m, x);
   ok(await p.locator('#coverChange').count() === 0, 'the old Change cover link is gone');
   await p.locator('#editBook').click(); await p.waitForTimeout(400);
   ok(await p.locator('#editPanel').isVisible() && await p.locator('#coverPick h4').isVisible(), 'Edit book opens the cover chooser and the boxes');
-  const labels = await p.locator('#ednFlags .chk').allInnerTexts(); ok(labels.map(s => s.trim()).includes('Signed') && labels.length === 5, 'Signed is one of the boxes', labels.join(','));
+  const labels = await p.locator('#ednFlags .chk').allInnerTexts(); ok(labels.map(s => s.trim()).includes('Signed') && labels.length === 6, 'Signed is one of the boxes', labels.join(','));
   await p.locator('#ednFlags input[data-flag="signed"]').check(); await p.locator('#ednFlags input[data-flag="firstEdition"]').check();
   await p.screenshot({ path: 'ed1.png', fullPage: false });
   await p.locator('#editDone').click(); await p.waitForTimeout(300);

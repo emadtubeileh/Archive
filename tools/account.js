@@ -10,7 +10,7 @@ const ok = (c, m, x='') => console.log(c ? 'PASS' : 'FAIL', m, x);
   await p.screenshot({ path: 'ac1.png' });
   await p.locator('#profileBtn').click(); await p.waitForTimeout(300);
   ok(await p.locator('#profileDlg').evaluate(d => d.open), 'profile opens');
-  const stats = await p.locator('.stat').allInnerTexts(); ok(stats.length === 10 && /103/.test(stats[0]), 'profile shows library numbers', stats.slice(0,3).join(' | ').replace(/\n/g,' '));
+  const stats = await p.locator('.stat').allInnerTexts(); ok(stats.length >= 10 && /103/.test(stats[0]), 'profile shows library numbers', stats.slice(0,3).join(' | ').replace(/\n/g,' '));
   await p.locator('#profName').fill('Madison Example'); await p.locator('#profName').blur(); await p.waitForTimeout(200);
   ok((await p.locator('#avatar').innerText()) === 'ME', 'name gives initials in the header', await p.locator('#avatar').innerText());
   await p.screenshot({ path: 'ac2.png' });

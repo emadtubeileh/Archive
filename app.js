@@ -347,7 +347,7 @@ function setOverview(on, openCase = 0) {
 const T_GENRES = ['Dark fantasy', 'Romantasy', 'Epic fantasy', 'Gothic', 'Fae', 'Mythic retelling'];
 /** A book's genre: what was typed in, else the first subject the lookup gave, else (test books) an invented one. */
 const genreOf = b => b.genre ?? (b.subjects?.[0] || (b.test ? T_GENRES[hash('g' + b.isbn) % T_GENRES.length] : ''));
-const REG_FLAGS = { firstEdition: 'First edition', firstPrint: 'First printing', sprayedEdges: 'Sprayed edges', specialEdition: 'Special edition', signed: 'Signed' };
+const REG_FLAGS = { firstEdition: 'First edition', firstPrint: 'First printing', sprayedEdges: 'Sprayed edges', specialEdition: 'Special edition', signed: 'Signed', read: 'Read' };
 const reg = { author: '', type: '' }; // current filters; type is "g:<genre>" or "f:<flag>"
 // Selecting several books in the list, to remove them together. `picked` holds book ids; `shown` is what the list shows now.
 let picking = false, shown = [];
@@ -711,11 +711,11 @@ async function runSearch() {
 
 // ---------- what is special about this copy ----------
 const FLAGS = [['firstEdition', 'First edition'], ['firstPrint', 'First printing'],
-  ['sprayedEdges', 'Sprayed edges'], ['specialEdition', 'Special edition'], ['signed', 'Signed']];
-const isMarked = b => FLAGS.some(([key]) => b[key]);
+  ['sprayedEdges', 'Sprayed edges'], ['specialEdition', 'Special edition'], ['signed', 'Signed'], ['read', 'Read']];
+const isMarked = b => FLAGS.some(([key]) => key !== 'read' && b[key]); // a special copy: gets the gilt mark on its spine
 const flagsHtml = b => `<div class="chk-row">${FLAGS.map(([key, label]) =>
   `<label class="chk"><input type="checkbox" data-flag="${key}"${b[key] ? ' checked' : ''}> ${label}</label>`).join('')}</div>
-  <p class="hint">A barcode can’t show any of these. For a first edition or printing, check the copyright page: look for “First edition”, and for a row of numbers that ends in 1.</p>`;
+  <p class="hint">“Read” is for you: tick it once you’ve read the book. A barcode can’t show the others. For a first edition or printing, check the copyright page: look for “First edition”, and for a row of numbers that ends in 1.</p>`;
 /** Keeps the book in step with the tick boxes inside `host`; calls onChange() after each change. */
 function wireFlags(host, b, onChange) {
   host.addEventListener('change', e => {
@@ -1350,6 +1350,7 @@ function statsHtml() {
     ${tile(authors.toLocaleString(), authors === 1 ? 'Author' : 'Authors')}
     ${tile(series.toLocaleString(), 'Series')}
     ${tile(rated.length ? (rated.reduce((t, b) => t + b.rating, 0) / rated.length).toFixed(1) + ' ★' : '—', 'Average rating', `${rated.length} rated`)}
+    ${tile(count(b => b.read).toLocaleString(), 'Read', n ? `of ${n} book${n === 1 ? '' : 's'}` : '')}
     ${tile(pages.toLocaleString(), 'Pages')}
     ${tile(count(b => b.firstEdition), 'First editions')}
     ${tile(count(b => b.firstPrint), 'First printings')}
