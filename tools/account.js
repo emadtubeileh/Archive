@@ -16,7 +16,7 @@ const ok = (c, m, x='') => console.log(c ? 'PASS' : 'FAIL', m, x);
   await p.screenshot({ path: 'ac2.png' });
   // photo
   const png = require('fs').readFileSync('dog.png');
-  await p.locator('#photoPick').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(500);
+  await p.locator('#photoPick').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(700); await p.locator('#cropSave').click(); await p.waitForTimeout(300);
   ok(await p.locator('#avatar img').count() === 1, 'uploaded photo shows in the header');
   ok(await p.locator('#photoClear').isVisible(), 'photo can be removed');
   await p.locator('#profileDlg [data-close]').click();
