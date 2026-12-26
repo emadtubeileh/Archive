@@ -54,11 +54,18 @@ async function makeDecoder() {
     const w = src.videoWidth || src.naturalWidth || src.width;
     const h = src.videoHeight || src.naturalHeight || src.height;
     if (!w || !h) return null;
-    // Scale large photos down; barcodes decode fine at ~1000px wide.
+    // First the whole picture, scaled down. Then, if nothing was read, only the middle of it at full sharpness: a barcode
+    // that is small in the frame loses its thin bars when the whole picture is shrunk.
     const k = Math.min(1, 1280 / w);
     canvas.width = Math.round(w * k);
     canvas.height = Math.round(h * k);
     ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    const whole = z(canvas);
+    if (whole || k === 1) return whole;
+    const cw = Math.round(w * .7), ch = Math.round(h * .5);
+    canvas.width = cw;
+    canvas.height = ch;
+    ctx.drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cw, ch);
     return z(canvas);
   };
 }

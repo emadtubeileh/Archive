@@ -2,7 +2,7 @@ import { normalizeIsbn, prettyIsbn } from './isbn.js';
 import { lookupIsbn, findCovers } from './lookup.js';
 import { startScanner, stopScanner, scanImageFile } from './scanner.js';
 import { syncConfigured, startSync } from './sync.js';
-import { retailPrice } from './lookup.js';
+import { retailPrice, searchBooks } from './lookup.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -347,7 +347,7 @@ function setOverview(on, openCase = 0) {
 const T_GENRES = ['Dark fantasy', 'Romantasy', 'Epic fantasy', 'Gothic', 'Fae', 'Mythic retelling'];
 /** A book's genre: what was typed in, else the first subject the lookup gave, else (test books) an invented one. */
 const genreOf = b => b.genre ?? (b.subjects?.[0] || (b.test ? T_GENRES[hash('g' + b.isbn) % T_GENRES.length] : ''));
-const REG_FLAGS = { firstEdition: 'First edition', firstPrint: 'First printing', sprayedEdges: 'Sprayed edges', specialEdition: 'Special edition' };
+const REG_FLAGS = { firstEdition: 'First edition', firstPrint: 'First printing', sprayedEdges: 'Sprayed edges', specialEdition: 'Special edition', signed: 'Signed' };
 const reg = { author: '', type: '' }; // current filters; type is "g:<genre>" or "f:<flag>"
 // Selecting several books in the list, to remove them together. `picked` holds book ids; `shown` is what the list shows now.
 let picking = false, shown = [];
@@ -533,7 +533,9 @@ let pending = null; // book awaiting "Add"
 let lastAdded = null; // ISBN the scanner should ignore for a moment after adding it
 let camMode = true;  // keep using whichever mode (camera or typing) the person chose
 
+let slowScan = 0;
 async function openScanner(useCamera = true) {
+  clearTimeout(slowScan);
   camMode = useCamera === true;
   pending = null;
   result.hidden = true;
@@ -555,6 +557,8 @@ async function openScanner(useCamera = true) {
     if (!scanDlg.open || camWrap.hidden) { stopScanner(); return; } // closed while the camera was starting
     camWrap.classList.add('live');
     camStatus.textContent = 'Point at the barcode on the back cover';
+    clearTimeout(slowScan);
+    slowScan = setTimeout(() => { if (scanDlg.open && camWrap.classList.contains('live') && !camWrap.hidden) camStatus.textContent = 'Not picking it up? Hold the barcode inside the frame, in good light, or use “Find by title and author” below.'; }, 12000);
   } catch (e) {
     camStatus.textContent = e.name === 'NotAllowedError'
       ? 'Camera permission was denied. Allow it in your browser settings, or type the ISBN below.'
@@ -664,15 +668,50 @@ function manualForm(isbn, msg) {
       <section id="copy" class="pick"><h4>About your copy</h4>${flagsHtml(pending)}</section>
       <div class="actions"><button type="button" class="ghost" data-act="again">Scan another</button>
       <button type="button" class="ghost" data-act="retry" data-isbn="${esc(isbn)}">Retry lookup</button>
+      <button type="button" class="ghost" data-act="search">Search by title</button>
       <button type="submit" class="primary">Add to shelf</button></div>
     </form>`;
   wireFlags($('#copy'), pending);
   $('#mTitle').focus();
 }
 
+// ---------- when the barcode won't scan: find the book by its title and author ----------
+function searchForm(title = '', author = '') {
+  stopScanner();
+  camWrap.hidden = true;
+  result.hidden = false;
+  pending = null;
+  result.innerHTML = `
+    <form id="findForm" class="manual">
+      <p class="note">Find the book by its title and author, then pick the edition you have.</p>
+      <label>Title<input id="fTitle" value="${esc(title)}" autocomplete="off" required></label>
+      <label>Author<input id="fAuthor" value="${esc(author)}" autocomplete="off" placeholder="Optional, but it narrows the search"></label>
+      <div class="actions"><button type="button" class="ghost" data-act="again">Back to scanning</button>
+      <button type="submit" class="primary">Search</button></div>
+    </form>
+    <div id="findList" class="find-list" role="status"></div>`;
+  $('#fTitle').focus();
+}
+async function runSearch() {
+  const title = $('#fTitle').value.trim(), author = $('#fAuthor').value.trim(), host = $('#findList');
+  if (!title) return;
+  host.innerHTML = '<div class="loading"><span class="spin" aria-hidden="true"></span>Searching…</div>';
+  let list;
+  try { list = await searchBooks(title, author); }
+  catch { if (host.isConnected) host.innerHTML = '<p class="note">Couldn’t reach the book catalogues. Check your connection and try again.</p>'; return; }
+  if (!host.isConnected) return;
+  host.innerHTML = list.length ? `<p class="hint">${list.length} edition${list.length === 1 ? '' : 's'} found. Tap yours; you can pick the exact cover next.</p>` + list.map(r => `
+    <button type="button" class="find-row" data-act="pick" data-isbn="${esc(r.isbn)}">
+      <span class="find-cover">${r.cover ? `<img src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
+      <span class="find-text"><b>${esc(r.title)}</b><span>${esc(r.authors.join(', ') || 'Unknown author')}</span>
+      <small>${esc([r.publisher, r.year, 'ISBN ' + prettyIsbn(r.isbn)].filter(Boolean).join(' · '))}</small></span>
+    </button>`).join('')
+    : '<p class="note">Nothing found. Check the spelling, try fewer words, or leave the author out.</p>';
+}
+
 // ---------- what is special about this copy ----------
 const FLAGS = [['firstEdition', 'First edition'], ['firstPrint', 'First printing'],
-  ['sprayedEdges', 'Sprayed edges'], ['specialEdition', 'Special edition']];
+  ['sprayedEdges', 'Sprayed edges'], ['specialEdition', 'Special edition'], ['signed', 'Signed']];
 const isMarked = b => FLAGS.some(([key]) => b[key]);
 const flagsHtml = b => `<div class="chk-row">${FLAGS.map(([key, label]) =>
   `<label class="chk"><input type="checkbox" data-flag="${key}"${b[key] ? ' checked' : ''}> ${label}</label>`).join('')}</div>
@@ -779,6 +818,8 @@ result.addEventListener('click', e => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
+  if (act === 'pick') return found(btn.dataset.isbn);
+  if (act === 'search') return searchForm();
   if (act === 'again') openScanner(camMode);
   if (act === 'add' && pending) { addBook(pending); pending = null; openScanner(camMode); }
   if (act === 'view') { closeScanner(); showDetails(btn.dataset.isbn); }
@@ -788,6 +829,7 @@ result.addEventListener('click', e => {
 
 result.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.id === 'findForm') return void runSearch();
   if (e.target.id !== 'manual' || !pending) return;
   const title = $('#mTitle').value.trim();
   if (!title) return;
@@ -900,8 +942,6 @@ async function showDetails(id, fromEl) {
         <span>${esc(b.title)}</span>
       </div>
       <div class="d-text">
-        <button class="link" id="coverChange" type="button">Change cover</button>
-        <div id="coverPick" class="pick" hidden></div>
         <h2 id="dTitle">${esc(b.title)}</h2>
         ${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
         <p class="by">${esc(b.authors?.join(', ') || 'Unknown author')}</p>
@@ -940,7 +980,15 @@ async function showDetails(id, fromEl) {
     <section class="edn">
       <h3>Edition</h3>
       <p class="meta" id="ednYears"></p>
-      <div id="ednFlags">${flagsHtml(b)}</div>
+      <ul class="marks" id="ednMarks"></ul>
+    </section>
+    <section class="editbook">
+      <button class="link" id="editBook" type="button" aria-expanded="false">Edit book</button>
+      <div id="editPanel" hidden>
+        <div id="coverPick" class="pick"></div>
+        <section class="pick"><h4>About your copy</h4><div id="ednFlags">${flagsHtml(b)}</div></section>
+        <div class="actions"><button class="ghost" id="editDone" type="button">Done</button></div>
+      </div>
     </section>
     <section class="syn">
       <div class="syn-head"><h3>Synopsis</h3><button class="link" id="synEdit" type="button">Edit</button></div>
@@ -984,12 +1032,13 @@ async function showDetails(id, fromEl) {
     }
   });
 
-  // cover: pick another edition's cover
-  $('#coverChange').addEventListener('click', () => {
-    const host = $('#coverPick');
-    host.hidden = !host.hidden;
-    if (host.hidden) return;
-    coverPicker(host, b, () => {
+  // "Edit book": the cover this copy has, and what is special about it. Closed, the page only shows what was chosen.
+  const setEditing = on => {
+    $('#editPanel').hidden = !on;
+    $('#editBook').setAttribute('aria-expanded', on);
+    $('#editBook').textContent = on ? 'Editing this book' : 'Edit book';
+    if (!on || $('#coverPick').childElementCount) return;
+    coverPicker($('#coverPick'), b, () => {
       save();
       const cover = detailDlg.querySelector('.pv-cover.big');
       cover.querySelector('img')?.remove();
@@ -998,11 +1047,15 @@ async function showDetails(id, fromEl) {
       hiddenBook = null;
       render();
     });
-  });
+  };
+  $('#editBook').addEventListener('click', () => setEditing($('#editPanel').hidden));
+  $('#editDone').addEventListener('click', () => { setEditing(false); $('#editBook').scrollIntoView({ block: 'nearest' }); });
 
   // edition: what the person has checked on the copyright page, plus the years we know
   const paintEdition = () => {
     $('#badges').innerHTML = FLAGS.filter(([key]) => b[key]).map(([, label]) => `<span>${label}</span>`).join('');
+    $('#ednMarks').innerHTML = FLAGS.filter(([key]) => b[key]).map(([, label]) => `<li>${label}</li>`).join('')
+      || '<li class="none">Nothing marked for this copy. Use “Edit book” to add it.</li>';
     $('#ednYears').textContent = [b.firstYear && `First published ${b.firstYear}`, b.year && `this edition ${b.year}`]
       .filter(Boolean).join(' · ');
   };
@@ -1302,6 +1355,7 @@ function statsHtml() {
     ${tile(count(b => b.firstPrint), 'First printings')}
     ${tile(count(b => b.sprayedEdges), 'Sprayed edges')}
     ${tile(count(b => b.specialEdition), 'Special editions')}
+    ${tile(count(b => b.signed), 'Signed')}
   </div>`;
 }
 function paintProfile() {
@@ -1481,3 +1535,5 @@ if (window.BOOKSHELF_TESTFILL) fillTestBooks(window.BOOKSHELF_TESTFILL); // set 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+$('#findBtn').addEventListener('click', () => searchForm());

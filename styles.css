@@ -709,3 +709,23 @@ body.picking main { padding-bottom: calc(110px + var(--safe-b)); }
 .crop-zoom { display: flex; align-items: center; gap: 12px; width: min(100%, 300px); font-weight: 600; font-size: 14px; color: var(--muted); }
 .crop-zoom input { flex: 1; accent-color: var(--gold); height: 32px; }
 .crop .actions { width: 100%; }
+
+/* ---------- book details: what is marked for this copy, and the "Edit book" line ---------- */
+.marks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.marks li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgb(210 174 82 / .45); background: rgb(210 174 82 / .1); color: var(--gold); font-weight: 600; font-size: 14px; }
+.marks li::before { content: ""; width: 10px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); }
+.marks li.none { border: 0; background: none; padding: 0; color: var(--muted); font-weight: 400; }
+.marks li.none::before { display: none; }
+.editbook { margin: 18px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.editbook > .link { font-size: 16px; padding: 10px 0; }
+/* ---------- finding a book by title and author ---------- */
+.find-link { display: block; padding: 10px 0 2px; text-align: left; }
+.find-list { margin-top: 10px; display: grid; gap: 8px; }
+.find-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.find-row:hover, .find-row:focus-visible { border-color: var(--gold); }
+.find-cover { flex: none; width: 46px; height: 68px; border-radius: 4px; overflow: hidden; background: linear-gradient(160deg, #3a2416, #1c110a); }
+.find-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.find-text { display: grid; gap: 2px; }
+.find-text b { font: 600 16px/1.2 var(--display); }
+.find-text span { font-size: 14px; color: #c9c4b6; }
+.find-text small { font-size: 12px; color: var(--muted); }

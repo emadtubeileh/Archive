@@ -119,3 +119,41 @@ export async function findCovers(isbn) {
   }
   return { covers: groups.flat().slice(0, 40), firstYear: String(work.first_publish_year || '') };
 }
+
+/**
+ * Editions that match a title (and author), for when a barcode won't scan. Each result has an ISBN-13, so picking one
+ * continues exactly as a scan would. Google Books lists single editions; Open Library fills in what it has besides.
+ * Throws only if neither catalogue answered.
+ */
+export async function searchBooks(title, author = '') {
+  const isbn13 = list => (list || []).map(x => String(x).replace(/[^0-9]/g, '')).find(x => x.length === 13 && /^97[89]/.test(x)) || '';
+  const q = [`intitle:${title}`, author && `inauthor:${author}`].filter(Boolean).join(' ');
+  const google = getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books&country=US`)
+    .then(d => (d.items || []).map(it => {
+      const v = it.volumeInfo || {};
+      return {
+        isbn: isbn13((v.industryIdentifiers || []).filter(i => i.type === 'ISBN_13').map(i => i.identifier)),
+        title: [v.title, v.subtitle].filter(Boolean).join(': '), authors: v.authors || [], publisher: v.publisher || '', year: year(v.publishedDate),
+        cover: (v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '').replace(/^http:/, 'https:').replace('&edge=curl', ''),
+      };
+    }));
+  // Open Library: the best-matching works, then every edition of each. English (or unlabelled) editions with an ISBN-13,
+  // newest first, so the list reads as "which printing do you have?".
+  const twice = url => getJson(url).catch(() => getJson(url)); // Open Library now and then drops a request: ask once more
+  const ol = twice(`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}`
+    + '&fields=key,title,author_name&limit=3')
+    .then(d => Promise.all((d.docs || []).filter(w => w.key).map(w => twice(`https://openlibrary.org${w.key}/editions.json?limit=100`)
+      .then(e => (e.entries || [])
+        .filter(x => !(x.languages || []).length || x.languages.some(l => l.key === '/languages/eng'))
+        .map(x => ({
+          isbn: isbn13(x.isbn_13), title: [x.title || w.title, x.subtitle].filter(Boolean).join(': '), authors: w.author_name || [],
+          publisher: [x.publishers?.[0], x.physical_format].filter(Boolean).join(', '), year: year(x.publish_date),
+          cover: x.covers?.[0] > 0 ? `https://covers.openlibrary.org/b/id/${x.covers[0]}-M.jpg` : '',
+        }))
+        .sort((a, b) => (b.year || 0) - (a.year || 0)), () => []))))
+    .then(lists => lists.flat());
+  const [g, o] = await Promise.allSettled([google, ol]);
+  if (g.status === 'rejected' && o.status === 'rejected') throw new Error('offline');
+  const seen = new Set();
+  return [...(g.value || []), ...(o.value || [])].filter(r => r.isbn && r.title && !seen.has(r.isbn) && seen.add(r.isbn)).slice(0, 30);
+}
