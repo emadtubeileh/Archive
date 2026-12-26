@@ -682,3 +682,30 @@ body.locked > :not(.gate):not(.toast) { display: none !important; }
 .set-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 12px; }
 .set-row .ghost { padding: 11px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 15px; }
 [hidden] { display: none !important; }
+
+/* ---------- selecting several books in the list ---------- */
+.reg-select { height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 600; cursor: pointer; }
+.reg-select[aria-pressed="true"] { background: linear-gradient(#e2c56f, #b8923a); color: #14110a; border-color: transparent; }
+.reg-row .tick { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid rgb(210 174 82 / .6); }
+.reg-row[aria-pressed="true"] { background: rgb(163 24 47 / .16); }
+.reg-row[aria-pressed="true"] .tick { background: var(--gold); border-color: var(--gold); }
+.reg-row[aria-pressed="true"] .tick::after { content: ""; width: 10px; height: 5px; border: solid #14110a; border-width: 0 0 2.5px 2.5px; transform: translateY(-1px) rotate(-45deg); }
+body.picking .fab { display: none; }
+body.picking main { padding-bottom: calc(110px + var(--safe-b)); }
+.pick-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px calc(12px + var(--safe-b)); background: rgb(14 9 6 / .96); border-top: 1px solid rgb(210 174 82 / .35); box-shadow: 0 -12px 30px rgb(0 0 0 / .5);
+}
+.pick-count { font-weight: 600; white-space: nowrap; }
+.pick-bar .link { margin-right: auto; white-space: nowrap; }
+.pick-bar .primary { height: 46px; padding: 0 18px; border-radius: 999px; font-weight: 600; cursor: pointer; }
+.pick-bar .primary:disabled { opacity: .45; cursor: default; }
+
+/* ---------- fitting a photo into the circle ---------- */
+.crop { display: grid; justify-items: center; gap: 14px; }
+.crop .hint { text-align: center; margin: 0; }
+.crop-view { border-radius: 50%; border: 2px solid var(--gold); cursor: grab; touch-action: none; box-shadow: 0 0 0 9999px rgb(0 0 0 / .001), 0 10px 30px rgb(0 0 0 / .5); }
+.crop-view:active { cursor: grabbing; }
+.crop-zoom { display: flex; align-items: center; gap: 12px; width: min(100%, 300px); font-weight: 600; font-size: 14px; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--gold); height: 32px; }
+.crop .actions { width: 100%; }

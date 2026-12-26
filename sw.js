@@ -1,5 +1,5 @@
 // Offline support: cache the app shell; book lookups always go to the network.
-const CACHE = 'bookshelf-v34';
+const CACHE = 'bookshelf-v35';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'isbn.js', 'lookup.js', 'scanner.js', 'sync.js', 'firebase-config.js', 'lib/firebase.js',
   'lib/zxing.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'art/wall.svg', 'art/grain.svg', 'art/grain-v.svg', 'art/pothos.svg', 'art/candles.svg', 

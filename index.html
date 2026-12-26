@@ -116,6 +116,7 @@
       <div class="reg-filters">
         <select id="regAuthor" aria-label="Filter by author"></select>
         <select id="regType" aria-label="Filter by type"></select>
+        <button id="regSelect" class="ghost reg-select" type="button" aria-pressed="false">Select</button>
       </div>
     </div>
     <p id="regCount" class="reg-count"></p>
@@ -131,6 +132,12 @@
   </nav>
   <section id="shelf" class="cases spines" aria-label="Bookcases"></section>
 </main>
+
+<div id="pickBar" class="pick-bar" hidden>
+  <span id="pickCount" class="pick-count"></span>
+  <button id="pickAll" class="link" type="button">Select all</button>
+  <button id="pickRemove" class="primary" type="button" disabled>Remove</button>
+</div>
 
 <div class="fab">
   <button id="typeBtn" class="ghost" type="button">Type ISBN</button>

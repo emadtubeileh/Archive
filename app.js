@@ -349,6 +349,24 @@ const T_GENRES = ['Dark fantasy', 'Romantasy', 'Epic fantasy', 'Gothic', 'Fae', 
 const genreOf = b => b.genre ?? (b.subjects?.[0] || (b.test ? T_GENRES[hash('g' + b.isbn) % T_GENRES.length] : ''));
 const REG_FLAGS = { firstEdition: 'First edition', firstPrint: 'First printing', sprayedEdges: 'Sprayed edges', specialEdition: 'Special edition' };
 const reg = { author: '', type: '' }; // current filters; type is "g:<genre>" or "f:<flag>"
+// Selecting several books in the list, to remove them together. `picked` holds book ids; `shown` is what the list shows now.
+let picking = false, shown = [];
+const picked = new Set();
+function paintPick() {
+  for (const id of [...picked]) if (!books.some(b => b.id === id)) picked.delete(id);
+  document.body.classList.toggle('picking', picking);
+  $('#pickBar').hidden = !picking;
+  $('#regSelect').textContent = picking ? 'Done' : 'Select';
+  $('#regSelect').setAttribute('aria-pressed', picking);
+  const n = picked.size, btn = $('#pickRemove');
+  $('#pickCount').textContent = `${n} selected`;
+  $('#pickAll').textContent = shown.length && shown.every(b => picked.has(b.id)) ? 'Select none' : 'Select all';
+  delete btn.dataset.armed;
+  btn.disabled = !n;
+  btn.textContent = n ? `Remove ${n} book${n === 1 ? '' : 's'}` : 'Remove';
+  for (const row of document.querySelectorAll('.reg-row')) row.setAttribute('aria-pressed', picked.has(row.dataset.isbn));
+}
+function setPicking(on) { picking = on; if (!on) picked.clear(); render(); }
 function renderRegister(list) {
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
   const authors = [...new Set(books.flatMap(b => b.authors || []))].sort((a, b) => a.localeCompare(b));
@@ -362,21 +380,24 @@ function renderRegister(list) {
   const rows = list.filter(b => (!reg.author || b.authors?.includes(reg.author))
     && (!reg.type || (reg.type[0] === 'g' ? genreOf(b) === reg.type.slice(2) : b[reg.type.slice(2)])));
   $('#regCount').textContent = rows.length === books.length ? `${rows.length} book${rows.length === 1 ? '' : 's'}` : `${rows.length} of ${books.length} books`;
+  shown = rows;
   $('#regList').innerHTML = rows.length ? rows.map((b, i) => {
     const mine = copiesOf(b.isbn);
     const flags = [b.series ? `${b.series}${b.seriesNo ? ` #${b.seriesNo}` : ''}` : '', mine.length > 1 ? `Copy ${mine.indexOf(b) + 1} of ${mine.length}` : '', ...Object.entries(REG_FLAGS).filter(([k]) => b[k]).map(([, l]) => l)]
       .filter(Boolean).join(' · ');
     return `<li><button class="reg-row" type="button" data-isbn="${esc(b.id)}">
-      <span class="no">${i + 1}</span>
+      <span class="no">${picking ? '<span class="tick" aria-hidden="true"></span>' : i + 1}</span>
       <span class="ti"><span class="sw" style="background:${spineStyle(b).bg}"></span><span><b>${esc(b.title)}</b>${flags ? `<span class="fl">${esc(flags)}</span>` : ''}</span></span>
       <span class="meta"><span>${esc(b.authors?.join(', ') || '')}</span><span>${esc(b.year || '')}</span><span>${esc(genreOf(b))}</span></span>
       <span class="ra${b.rating ? '' : ' none'}">${b.rating ? '★ ' + b.rating : '—'}</span>
     </button></li>`;
   }).join('') : '<li class="reg-empty">No books match these filters.</li>';
+  paintPick();
 }
 
 let laidOutFor = '';
 function render() {
+  if (picking && (atHome || prefs.view !== 'register' || !books.length)) { picking = false; picked.clear(); paintPick(); } // selecting belongs to the list
   const list = visibleBooks();
   const home = atHome && books.length > 0;
   $('#loft').hidden = !home;
@@ -1074,6 +1095,29 @@ shelf.addEventListener('click', e => {
   if (b) showDetails(b.dataset.isbn, b);
 });
 
+// ---------- removing several books at once, from the list ----------
+$('#regSelect').addEventListener('click', () => setPicking(!picking));
+$('#pickAll').addEventListener('click', () => {
+  const all = shown.length && shown.every(b => picked.has(b.id));
+  for (const b of shown) all ? picked.delete(b.id) : picked.add(b.id);
+  paintPick();
+});
+$('#pickRemove').addEventListener('click', e => {
+  const btn = e.currentTarget, n = picked.size;
+  if (!n) return;
+  if (!btn.dataset.armed) { // first tap arms it, second tap removes
+    btn.dataset.armed = '1';
+    btn.textContent = `Tap again to remove ${n} book${n === 1 ? '' : 's'}`;
+    setTimeout(() => { if (btn.dataset.armed) paintPick(); }, 4000);
+    return;
+  }
+  books = books.filter(b => !picked.has(b.id));
+  save();
+  picking = false; picked.clear();
+  render();
+  toast(`Removed ${n} book${n === 1 ? '' : 's'}`);
+});
+
 // ---------- export / import ----------
 $('#exportBtn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ app: 'bookshelf', version: 1, books }, null, 2)], { type: 'application/json' });
@@ -1146,6 +1190,7 @@ $('#regAuthor').addEventListener('change', e => { reg.author = e.target.value; r
 $('#regType').addEventListener('change', e => { reg.type = e.target.value; render(); });
 $('#regList').addEventListener('click', e => {
   const row = e.target.closest('.reg-row');
+  if (row && picking) { picked.has(row.dataset.isbn) ? picked.delete(row.dataset.isbn) : picked.add(row.dataset.isbn); return paintPick(); }
   if (row) showDetails(row.dataset.isbn);
 });
 // Scrolled down, the header shrinks to the title, the count and the search bar. The header is fixed and the page is padded
@@ -1276,22 +1321,78 @@ function paintProfile() {
     <p class="hint">Library value adds up the price on each book. A price found automatically is the retail price of a new standard copy; open a book to set what your copy is worth.</p>
     ${unpriced ? `<div class="actions"><button class="ghost" id="priceFill" type="button">Look up ${unpriced} missing price${unpriced === 1 ? '' : 's'}</button></div>` : ''}`;
 }
-/** Shrinks a chosen picture to a small square, so it is quick to load and small enough to store with the account. */
-async function squarePhoto(file, size = 160) {
-  const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
-  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
-  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-  return c.toDataURL('image/jpeg', .82);
+// Fitting a chosen picture into the circle: drag to move it, slide (or pinch, or scroll) to zoom, then save.
+// Only the small finished square is kept, so it is quick to load and small enough to store with the account.
+const CROP_VIEW = 240, CROP_OUT = 256;
+let crop = null; // { img, zoom, x, y }: x and y are how far the picture's centre sits from the circle's centre, in screen px
+const cropScale = () => CROP_VIEW / Math.min(crop.img.width, crop.img.height) * crop.zoom;
+function drawCrop(canvas, size) {
+  const k = size / CROP_VIEW, s = cropScale() * k, ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size, size);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(crop.img, size / 2 + crop.x * k - crop.img.width * s / 2, size / 2 + crop.y * k - crop.img.height * s / 2, crop.img.width * s, crop.img.height * s);
 }
+function moveCrop(dx, dy, zoom = crop.zoom) {
+  const z = Math.min(5, Math.max(1, zoom)), f = z / crop.zoom;
+  crop.zoom = z;
+  const lim = a => Math.max(0, (a * cropScale() - CROP_VIEW) / 2); // never let an edge of the picture inside the circle
+  const lx = lim(crop.img.width), ly = lim(crop.img.height);
+  crop.x = Math.min(lx, Math.max(-lx, crop.x * f + dx));
+  crop.y = Math.min(ly, Math.max(-ly, crop.y * f + dy));
+  const c = $('#cropView');
+  if (c) { drawCrop(c, c.width); $('#cropZoom').value = crop.zoom; }
+}
+async function startCrop(file) {
+  crop = { img: await createImageBitmap(file), zoom: 1, x: 0, y: 0 };
+  const px = Math.round(CROP_VIEW * Math.min(3, devicePixelRatio || 1));
+  $('#profileBody').innerHTML = `
+    <div class="crop">
+      <p class="hint">Drag the picture to move it. Use the slider, or pinch, to zoom.</p>
+      <canvas id="cropView" class="crop-view" width="${px}" height="${px}" style="width:${CROP_VIEW}px;height:${CROP_VIEW}px" tabindex="0" aria-label="Your photo. Drag to move it inside the circle."></canvas>
+      <label class="crop-zoom">Zoom <input id="cropZoom" type="range" min="1" max="5" step="0.01" value="1"></label>
+      <div class="actions"><button class="ghost" id="cropCancel" type="button">Cancel</button><button class="primary" id="cropSave" type="button">Use this photo</button></div>
+    </div>`;
+  const view = $('#cropView'), touches = new Map();
+  let pinch = 0;
+  const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) pinch = spread(); });
+  view.addEventListener('pointermove', e => {
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    t.x = e.clientX; t.y = e.clientY;
+    if (touches.size === 1) moveCrop(dx, dy);
+    else if (touches.size === 2 && pinch) { const d = spread(); moveCrop(0, 0, crop.zoom * d / pinch); pinch = d; }
+  });
+  for (const type of ['pointerup', 'pointercancel']) view.addEventListener(type, e => { touches.delete(e.pointerId); pinch = 0; });
+  view.addEventListener('wheel', e => { e.preventDefault(); moveCrop(0, 0, crop.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+  view.addEventListener('keydown', e => {
+    const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+    if (step) { e.preventDefault(); moveCrop(...step); }
+    if (e.key === '+' || e.key === '=') moveCrop(0, 0, crop.zoom * 1.1);
+    if (e.key === '-') moveCrop(0, 0, crop.zoom / 1.1);
+  });
+  $('#cropZoom').addEventListener('input', e => moveCrop(0, 0, +e.target.value));
+  moveCrop(0, 0);
+}
+profileDlg.addEventListener('close', () => { crop = null; });
 profileDlg.addEventListener('change', async e => {
   if (e.target.id === 'profName') saveProfile({ name: e.target.value.trim() });
   if (e.target.id === 'photoPick' && e.target.files?.[0]) {
-    try { saveProfile({ photo: await squarePhoto(e.target.files[0]) }); paintProfile(); }
-    catch { toast('That picture couldn’t be read. Try another.'); }
+    try { await startCrop(e.target.files[0]); }
+    catch { crop = null; toast('That picture couldn’t be read. Try another.'); }
   }
 });
 profileDlg.addEventListener('click', async e => {
   if (e.target.id === 'photoClear') { saveProfile({ photo: '' }); paintProfile(); }
+  if (e.target.id === 'cropCancel') { crop = null; paintProfile(); }
+  if (e.target.id === 'cropSave' && crop) {
+    const out = Object.assign(document.createElement('canvas'), { width: CROP_OUT, height: CROP_OUT });
+    drawCrop(out, CROP_OUT);
+    crop = null;
+    saveProfile({ photo: out.toDataURL('image/jpeg', .85) });
+    paintProfile();
+  }
   if (e.target.id === 'priceFill') {
     const btn = e.target, todo = books.filter(b => !b.price && !b.test);
     let done = 0, found = 0;
